@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Word Challenge 📚</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #7c3aed;
+      --primary-fg: #fff;
+      --accent: #10b981;
+      --accent-fg: #fff;
+      --secondary: #f59e0b;
+      --secondary-fg: #1c1917;
+      --destructive: #ef4444;
+      --destructive-fg: #fff;
+      --bg: #f3effb;
+      --fg: #2d1f4a;
+      --card: #fff;
+      --muted: #e5dff7;
+      --muted-fg: #6b5e8a;
+      --border: #d4c9ef;
+    }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+    }
+    .fredoka { font-family: 'Fredoka', sans-serif; }
+    .nunito  { font-family: 'Nunito', sans-serif; }
+
+    /* ── Layout ── */
+    .screen { display: none; min-height: 100vh; position: relative; overflow: hidden; }
+    .screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; }
+    .card {
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(124,58,237,.12);
+      padding: 32px;
+      width: 100%;
+      max-width: 480px;
+    }
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: 'Fredoka', sans-serif; font-size: 1.1rem; font-weight: 700;
+      padding: 12px 28px; border-radius: 9999px; border: none; cursor: pointer;
+      transition: opacity .15s, transform .1s; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    }
+    .btn:hover { opacity: .9; transform: scale(1.03); }
+    .btn:active { transform: scale(.96); }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); }
+    .btn-muted    { background: var(--muted);   color: var(--muted-fg); box-shadow: none; }
+    .btn-sm { font-size: .95rem; padding: 10px 20px; }
+
+    /* ── Difficulty cards ── */
+    .diff-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0 24px; }
+    .diff-card {
+      border: 2px solid var(--border); border-radius: 18px; padding: 14px 8px;
+      text-align: center; cursor: pointer; background: rgba(255,255,255,.7);
+      transition: border-color .2s, transform .15s, box-shadow .2s;
+    }
+    .diff-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .diff-card.selected { border-color: var(--primary); background: rgba(124,58,237,.07); box-shadow: 0 4px 18px rgba(124,58,237,.18); transform: scale(1.04); }
+    .diff-card .emoji { font-size: 2rem; display: block; margin-bottom: 4px; }
+    .diff-card .dlabel { font-family:'Fredoka',sans-serif; font-size:.95rem; font-weight:700; }
+    .diff-card .ddesc  { font-size:.7rem; color:var(--muted-fg); margin-top:4px; }
+    .diff-card .dmeta  { font-size:.65rem; color:var(--muted-fg); margin-top:6px; }
+
+    /* ── Progress bar ── */
+    .prog-wrap { width:100%; margin-bottom: 16px; }
+    .prog-labels { display:flex; justify-content:space-between; font-size:.8rem; font-family:'Fredoka',sans-serif; color:var(--muted-fg); margin-bottom:6px; }
+    .prog-track { height:14px; background:var(--muted); border-radius:9999px; overflow:hidden; box-shadow:inset 0 2px 4px rgba(0,0,0,.08); }
+    .prog-fill  { height:100%; background:linear-gradient(90deg,var(--primary),var(--accent)); border-radius:9999px; transition:width .5s ease; }
+
+    /* ── Timer ── */
+    .timer-wrap { display:flex; align-items:center; gap:10px; }
+    .timer-icon { font-size:1.3rem; }
+    .timer-track { width:120px; height:12px; background:var(--muted); border-radius:9999px; overflow:hidden; }
+    .timer-fill  { height:100%; border-radius:9999px; transition:width 1s linear; background: var(--primary); }
+    .timer-fill.low { background: var(--destructive); }
+    .timer-text { font-family:'Fredoka',sans-serif; font-size:1.1rem; font-weight:700; min-width:3ch; text-align:right; }
+    .timer-text.low { color: var(--destructive); }
+    @keyframes wiggle { 0%,100%{transform:rotate(-5deg)} 50%{transform:rotate(5deg)} }
+    .wiggle { animation: wiggle .6s ease-in-out infinite; }
+
+    /* ── Score ── */
+    .score-wrap { display:flex; align-items:center; gap:6px; background:rgba(245,158,11,.18); padding:8px 16px; border-radius:9999px; }
+    .score-text { font-family:'Fredoka',sans-serif; font-size:1.1rem; font-weight:700; }
+
+    /* ── Game header ── */
+    .game-header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; width:100%; max-width:480px; }
+
+    /* ── Question types ── */
+    .q-type-label { display:flex; align-items:center; gap:6px; justify-content:center; margin-bottom:12px; font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+    .q-type-label.scramble { color: var(--primary); }
+    .q-type-label.fillblank { color: var(--accent); }
+
+    /* Scramble tiles */
+    .tiles { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; padding:12px 0; }
+    .tile { width:52px; height:52px; background:var(--primary); color:var(--primary-fg); border-radius:12px; display:flex; align-items:center; justify-content:center; font-family:'Fredoka',sans-serif; font-size:1.5rem; font-weight:700; box-shadow:0 4px 12px rgba(124,58,237,.3); }
+
+    /* Input row */
+    .input-row { display:flex; gap:10px; max-width:300px; margin:0 auto; }
+    .input-row input {
+      flex:1; padding:10px 14px; border-radius:12px; border:2px solid var(--border); font-family:'Nunito',sans-serif; font-size:1rem; text-align:center; text-transform:uppercase; outline:none; background:var(--bg);
+    }
+    .input-row input:focus { border-color:var(--primary); }
+    .btn-go { background:var(--accent); color:var(--accent-fg); border-radius:12px; border:none; padding:10px 18px; font-family:'Fredoka',sans-serif; font-size:1rem; font-weight:700; cursor:pointer; transition:opacity .15s; }
+    .btn-go:hover { opacity:.85; }
+    .btn-go:disabled { opacity:.4; cursor:default; }
+
+    /* Fill blank sentence */
+    .sentence { font-family:'Fredoka',sans-serif; font-size:1.6rem; font-weight:700; text-align:center; line-height:1.6; }
+    .blank { display:inline-block; white-space:nowrap; }
+    .blank-inner { display:inline-block; padding:0 16px 2px; border-bottom:4px solid var(--primary); color:var(--primary); vertical-align:bottom; font-family:'Fredoka',sans-serif; font-size:1.6rem; }
+    .options-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:340px; margin:20px auto 0; }
+    .opt-btn {
+      font-family:'Fredoka',sans-serif; font-size:1.05rem; font-weight:700;
+      padding:14px 10px; border-radius:14px; border:none; cursor:pointer;
+      box-shadow:0 4px 12px rgba(0,0,0,.12); transition:opacity .15s, transform .1s;
+    }
+    .opt-btn:hover:not(:disabled) { opacity:.88; transform:scale(1.03); }
+    .opt-btn:active { transform:scale(.96); }
+    .opt-btn:disabled { opacity:.45; cursor:default; }
+    .opt-c0 { background:var(--primary); color:var(--primary-fg); }
+    .opt-c1 { background:var(--accent); color:var(--accent-fg); }
+    .opt-c2 { background:var(--secondary); color:var(--secondary-fg); }
+    .opt-c3 { background:var(--destructive); color:var(--destructive-fg); }
+
+    /* Feedback overlay */
+    .overlay {
+      position:absolute; inset:0; background:rgba(243,239,251,.88); backdrop-filter:blur(6px);
+      border-radius:24px; display:flex; align-items:center; justify-content:center;
+      z-index:10; padding:24px; opacity:0; pointer-events:none; transition:opacity .25s;
+    }
+    .overlay.show { opacity:1; pointer-events:all; }
+    .overlay-inner { text-align:center; max-width:340px; }
+    .overlay-icon { font-size:3.5rem; display:block; margin-bottom:10px; }
+    .overlay-title { font-family:'Fredoka',sans-serif; font-size:2rem; font-weight:700; margin-bottom:6px; }
+    .overlay-title.correct { color:var(--accent); }
+    .overlay-title.wrong   { color:var(--destructive); }
+    .overlay-answer { font-size:.95rem; color:var(--muted-fg); margin-bottom:10px; }
+    .tip-box { background:rgba(245,158,11,.15); border-radius:14px; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; text-align:left; margin-bottom:16px; }
+    .tip-icon { font-size:1.1rem; flex-shrink:0; margin-top:2px; }
+    .tip-text { font-size:.85rem; color:var(--muted-fg); line-height:1.5; }
+
+    /* Results page */
+    .results-card { text-align:center; }
+    .results-grade { font-family:'Fredoka',sans-serif; font-size:2.2rem; font-weight:700; margin-bottom:4px; }
+    .circle-wrap { position:relative; width:150px; height:150px; margin:0 auto 20px; }
+    .circle-wrap svg { width:100%; height:100%; transform:rotate(-90deg); }
+    .circle-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .circle-score { font-family:'Fredoka',sans-serif; font-size:1.8rem; font-weight:700; }
+    .circle-pct   { font-size:.8rem; color:var(--muted-fg); }
+    .stars { display:flex; justify-content:center; gap:4px; margin-bottom:24px; }
+    .star { font-size:1.6rem; }
+    .action-row { display:flex; gap:10px; flex-wrap:wrap; }
+    .action-row .btn { flex:1; min-width:120px; }
+
+    /* Floating shapes */
+    .floaters { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+    .floater { position:absolute; font-size:2rem; opacity:.25; }
+    @keyframes floatAnim { 0%,100%{transform:translateY(0) rotate(0deg)} 50%{transform:translateY(-14px) rotate(12deg)} }
+
+    /* Home features */
+    .feature-list { display:flex; flex-direction:column; gap:10px; margin-bottom:20px; }
+    .feature-item { display:flex; align-items:center; gap:14px; background:rgba(255,255,255,.75); border:1px solid var(--border); border-radius:16px; padding:12px 16px; }
+    .feat-icon { width:44px; height:44px; border-radius:12px; background:rgba(124,58,237,.1); display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; }
+    .feat-title { font-family:'Fredoka',sans-serif; font-size:.95rem; font-weight:700; }
+    .feat-desc  { font-size:.78rem; color:var(--muted-fg); }
+
+    /* Responsive */
+    @media (max-width:400px) {
+      .card { padding:20px 14px; }
+      .diff-grid { gap:7px; }
+      .diff-card { padding:10px 4px; }
+      .tile { width:42px; height:42px; font-size:1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Floating background shapes -->
+<div class="floaters" id="floaters"></div>
+
+<!-- ══════════ HOME SCREEN ══════════ -->
+<div id="screen-home" class="screen active">
+  <div style="position:relative;z-index:1;text-align:center;width:100%;max-width:460px;">
+    <div style="font-size:3.5rem;margin-bottom:10px;">📚</div>
+    <h1 class="fredoka" style="font-size:3rem;font-weight:700;margin-bottom:6px;">
+      Word <span style="color:var(--primary)">Challenge</span>
+    </h1>
+    <p class="nunito" style="color:var(--muted-fg);margin-bottom:22px;">A fun English learning game for kids!</p>
+
+    <div class="feature-list">
+      <div class="feature-item"><div class="feat-icon">🔀</div><div><div class="feat-title">Word Scramble</div><div class="feat-desc">Unscramble the letters!</div></div></div>
+      <div class="feature-item"><div class="feat-icon">✏️</div><div><div class="feat-title">Fill the Blank</div><div class="feat-desc">Pick the right word!</div></div></div>
+      <div class="feature-item"><div class="feat-icon">🧠</div><div><div class="feat-title">Learn &amp; Play</div><div class="feat-desc">Grammar tips included!</div></div></div>
+    </div>
+
+    <p class="fredoka" style="font-size:1.1rem;font-weight:700;margin-bottom:10px;">Choose your difficulty:</p>
+    <div class="diff-grid" id="diff-grid">
+      <div class="diff-card selected" data-diff="easy">
+        <span class="emoji">🌱</span>
+        <div class="dlabel">Easy</div>
+        <div class="ddesc">Simple words, more time!</div>
+        <div class="dmeta">⏱ 60s · 8q</div>
+      </div>
+      <div class="diff-card" data-diff="medium">
+        <span class="emoji">⭐</span>
+        <div class="dlabel">Medium</div>
+        <div class="ddesc">A balanced challenge.</div>
+        <div class="dmeta">⏱ 50s · 12q</div>
+      </div>
+      <div class="diff-card" data-diff="hard">
+        <span class="emoji">🔥</span>
+        <div class="dlabel">Hard</div>
+        <div class="ddesc">More questions, less time!</div>
+        <div class="dmeta">⏱ 40s · 15q</div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="startGame()">
+      ✨ Start Playing!
+    </button>
+  </div>
+</div>
+
+<!-- ══════════ GAME SCREEN ══════════ -->
+<div id="screen-game" class="screen" style="justify-content:flex-start;padding-top:24px;">
+  <div style="position:relative;z-index:1;width:100%;max-width:480px;display:flex;flex-direction:column;flex:1;">
+    <div class="game-header">
+      <div class="timer-wrap">
+        <span class="timer-icon" id="timer-icon">⏱️</span>
+        <div class="timer-track"><div class="timer-fill" id="timer-fill" style="width:100%"></div></div>
+        <span class="timer-text" id="timer-text">60s</span>
+      </div>
+      <div class="score-wrap">⭐ <span class="score-text" id="score-text">0</span></div>
+    </div>
+
+    <div class="prog-wrap">
+      <div class="prog-labels">
+        <span id="prog-label">Question 1 of 8</span>
+        <span id="prog-pct" style="color:var(--primary);font-weight:700;">0%</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:16px 0;">
+      <div class="card" style="position:relative;overflow:hidden;" id="q-card">
+        <div id="q-content"></div>
+        <!-- Feedback overlay -->
+        <div class="overlay" id="overlay">
+          <div class="overlay-inner">
+            <span class="overlay-icon" id="ov-icon"></span>
+            <div class="overlay-title" id="ov-title"></div>
+            <div class="overlay-answer" id="ov-answer"></div>
+            <div class="tip-box"><span class="tip-icon">💡</span><span class="tip-text" id="ov-tip"></span></div>
+            <button class="btn btn-primary btn-sm" onclick="nextQuestion()">Next Question →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ RESULTS SCREEN ══════════ -->
+<div id="screen-results" class="screen">
+  <div class="card results-card" style="position:relative;z-index:1;">
+    <div id="res-emoji" style="font-size:4rem;margin-bottom:10px;"></div>
+    <div class="results-grade" id="res-grade"></div>
+    <p class="nunito" style="color:var(--muted-fg);margin-bottom:20px;">Here's how you did:</p>
+
+    <div class="circle-wrap">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="hsl(270,30%,88%)" stroke-width="10"/>
+        <circle id="res-circle" cx="60" cy="60" r="52" fill="none" stroke="var(--primary)" stroke-width="10"
+          stroke-linecap="round"
+          stroke-dasharray="326.73"
+          stroke-dashoffset="326.73"
+          style="transition:stroke-dashoffset 1.4s ease"/>
+      </svg>
+      <div class="circle-center">
+        <div class="circle-score" id="res-score"></div>
+        <div class="circle-pct"  id="res-pct"></div>
+      </div>
+    </div>
+
+    <div class="stars" id="res-stars"></div>
+
+    <div class="action-row">
+      <button class="btn btn-primary" onclick="playAgain()">🔄 Play Again</button>
+      <button class="btn btn-muted"   onclick="goHome()">🏠 Home</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  GAME DATA
+// ─────────────────────────────────────────────
+const easyScramble = [
+  { scrambled:"LPAEP", answer:"APPLE",  hint:"A fruit that can be red or green 🍎",      tip:"'Apple' starts with a vowel — vowels are A, E, I, O, U!" },
+  { scrambled:"ODOG",  answer:"GOOD",   hint:"The opposite of bad 👍",                   tip:"'Good' is an adjective — it describes something." },
+  { scrambled:"OKBO",  answer:"BOOK",   hint:"You read stories in this 📖",              tip:"'Book' has a double O — like 'look' and 'cook'!" },
+  { scrambled:"OGFR",  answer:"FROG",   hint:"A green animal that jumps 🐸",             tip:"'Frog' is a noun — a word for an animal, person, or thing." },
+  { scrambled:"KECA",  answer:"CAKE",   hint:"A sweet treat for birthdays 🎂",           tip:"The silent E at the end makes the A say its name — 'cake'!" },
+];
+const easyFill = [
+  { sentence:"I ___ a dog.",       options:["have","has","had","having"],  answer:"have",  tip:"Use 'have' with I, you, we, they. Use 'has' with he, she, it." },
+  { sentence:"She ___ happy.",     options:["is","are","am","be"],         answer:"is",    tip:"'Is' goes with she, he, and it — easy to remember!" },
+  { sentence:"We ___ at home.",    options:["are","is","am","be"],         answer:"are",   tip:"'We are', 'You are', 'They are' — always use 'are' with these!" },
+  { sentence:"He ___ to school.",  options:["goes","go","going","gone"],   answer:"goes",  tip:"With 'he', 'she', or 'it' we add -s or -es to the verb." },
+  { sentence:"The cat is ___ big.",options:["very","much","many","too"],   answer:"very",  tip:"'Very' makes adjectives stronger. 'The cat is very big!'" },
+];
+
+const medScramble = [
+  { scrambled:"ATRC",  answer:"CART",   hint:"You push this at the store 🛒",            tip:"'Cart' rhymes with 'start' and 'heart'!" },
+  { scrambled:"SERTA", answer:"STAR",   hint:"It shines in the night sky ⭐",           tip:"Did you know? 'Star' spelled backwards is 'rats'!" },
+  { scrambled:"NIAR",  answer:"RAIN",   hint:"Water that falls from clouds 🌧️",        tip:"AI together makes the long A sound — like 'rain', 'train', 'pain'." },
+  { scrambled:"PTLNA", answer:"PLANT",  hint:"Something green that grows in soil 🌱",  tip:"'Plant' can be a noun (a plant) or a verb (to plant seeds)!" },
+  { scrambled:"HSFI",  answer:"FISH",   hint:"It swims in the sea 🐟",                  tip:"The plural of 'fish' is still 'fish' — no S needed!" },
+  { scrambled:"NOMI",  answer:"MOON",   hint:"It glows in the night sky 🌙",            tip:"OO makes the 'oo' sound — moon, soon, spoon!" },
+];
+const medFill = [
+  { sentence:"She ___ to school every day.",      options:["go","goes","going","gone"],       answer:"goes",    tip:"With 'she', add -es to 'go' → 'goes'. This is third person singular!" },
+  { sentence:"The cat is sitting ___ the table.", options:["on","at","in","by"],               answer:"on",      tip:"'On' is for surfaces — on the table, on the floor, on the chair." },
+  { sentence:"I ___ my homework yesterday.",      options:["do","did","does","done"],          answer:"did",     tip:"'Did' is past tense of 'do' — use it for things that already happened." },
+  { sentence:"They are ___ in the park.",         options:["play","plays","playing","played"], answer:"playing", tip:"After 'are', use the -ing form. This is called Present Continuous!" },
+  { sentence:"We ___ very happy today!",          options:["is","am","are","be"],              answer:"are",     tip:"'We are', 'You are', 'They are' — 'are' goes with plural subjects!" },
+  { sentence:"The dog has a ___ tail.",           options:["long","longest","longer","length"],answer:"long",    tip:"'Longer' compares two things; 'longest' is for the most of all!" },
+];
+
+const hardScramble = [
+  { scrambled:"HRDATEE",  answer:"BREATHE",  hint:"What you do with your lungs 🫁",        tip:"'Breathe' (verb) vs 'breath' (noun) — the E changes the sound!" },
+  { scrambled:"EAGVLIL",  answer:"VILLAGE",  hint:"A small town in the countryside 🏡",   tip:"A village is smaller than a town, which is smaller than a city!" },
+  { scrambled:"RESUERTA", answer:"TREASURE", hint:"Gold and jewels hidden somewhere 💎",  tip:"'Treasure' can be a noun (find treasure) or a verb (I treasure you)!" },
+  { scrambled:"TSELCA",   answer:"CASTLE",   hint:"A big stone building where kings live 🏰", tip:"Silent letters! The T in 'castle' is silent — say 'CAH-sul'." },
+  { scrambled:"NDTURES",  answer:"THUNDER",  hint:"The loud boom during a storm ⛈️",       tip:"'Thunder' always comes after lightning — sound travels slower than light!" },
+  { scrambled:"URDEGJO",  answer:"JOURNEY",  hint:"A long trip or adventure ✈️",           tip:"'Journey' comes from a French word for 'day'. Long trips took days!" },
+  { scrambled:"PTLANA",   answer:"PLANET",   hint:"Earth is one of these 🌍",              tip:"There are 8 planets in our solar system — can you name them all?" },
+];
+const hardFill = [
+  { sentence:"The sun ___ in the east every morning.",   options:["rise","rises","rising","rose"],          answer:"rises",      tip:"Facts always true use Simple Present — 'The sun rises' is a fact!" },
+  { sentence:"She ___ already eaten her lunch.",         options:["has","have","had","is"],                  answer:"has",        tip:"'Has' + past participle = Present Perfect. It connects past to now!" },
+  { sentence:"If it ___, we will stay inside.",          options:["rains","rain","rained","raining"],        answer:"rains",      tip:"In 'If' sentences, use present tense after 'if'!" },
+  { sentence:"She speaks English ___ than her brother.", options:["more fluent","fluently","more fluently","most fluently"], answer:"more fluently", tip:"To compare adverbs, use 'more + adverb' — more fluently, more quickly!" },
+  { sentence:"They ___ to the zoo last Sunday.",         options:["go","goes","went","gone"],                answer:"went",       tip:"'Went' is the irregular past tense of 'go' — no -ed needed!" },
+  { sentence:"The book ___ on the shelf since last year.",options:["is","has been","was","have been"],       answer:"has been",   tip:"'Has been' shows something started in the past and continues now." },
+  { sentence:"We ___ finish the project by Friday.",     options:["must","musts","musting","musted"],        answer:"must",       tip:"'Must' is a modal verb — it never changes form. No -s, no -ed!" },
+  { sentence:"The children ___ playing since morning.",  options:["have been","has been","was","are"],       answer:"have been",  tip:"'Have been + -ing' = Present Perfect Continuous!" },
+];
+
+const DIFFICULTY = {
+  easy:   { time:60, questions:8,  scramble:easyScramble, fill:easyFill },
+  medium: { time:50, questions:12, scramble:medScramble,  fill:medFill  },
+  hard:   { time:40, questions:15, scramble:hardScramble, fill:hardFill },
+};
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+function getQuestions(diff) {
+  const cfg = DIFFICULTY[diff];
+  const all = [
+    ...cfg.scramble.map(q=>({...q, type:"scramble"})),
+    ...cfg.fill.map(q=>({...q, type:"fillblank"})),
+  ];
+  return shuffle(all).slice(0, Math.min(cfg.questions, all.length));
+}
+
+// ─────────────────────────────────────────────
+//  FLOATING SHAPES
+// ─────────────────────────────────────────────
+const floaterData = [
+  {e:"⭐",l:"5%", t:"10%",d:0},   {e:"🌈",l:"88%",t:"14%",d:1.1},
+  {e:"🎈",l:"12%",t:"78%",d:0.5}, {e:"✨",l:"82%",t:"73%",d:1.6},
+  {e:"🦋",l:"48%",t:"4%", d:2},   {e:"🌟",l:"72%",t:"88%",d:0.9},
+];
+const floaterEl = document.getElementById("floaters");
+floaterData.forEach(f => {
+  const d = document.createElement("div");
+  d.className = "floater";
+  d.textContent = f.e;
+  d.style.left = f.l; d.style.top = f.t;
+  d.style.animation = `floatAnim ${4+f.d*1.2}s ease-in-out ${f.d}s infinite`;
+  floaterEl.appendChild(d);
+});
+
+// ─────────────────────────────────────────────
+//  GAME STATE
+// ─────────────────────────────────────────────
+let selectedDiff = "easy";
+let questions = [], currentIdx = 0, score = 0;
+let totalTime = 60, timeLeft = 60, timerInterval = null;
+let answered = false;
+
+// Difficulty selector
+document.getElementById("diff-grid").addEventListener("click", e => {
+  const card = e.target.closest(".diff-card");
+  if (!card) return;
+  selectedDiff = card.dataset.diff;
+  document.querySelectorAll(".diff-card").forEach(c => c.classList.remove("selected"));
+  card.classList.add("selected");
+});
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("screen-"+id).classList.add("active");
+}
+
+function startGame() {
+  const cfg = DIFFICULTY[selectedDiff];
+  totalTime = cfg.time;
+  timeLeft  = cfg.time;
+  score = 0; currentIdx = 0; answered = false;
+  questions = getQuestions(selectedDiff);
+  showScreen("game");
+  renderQuestion();
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimerUI();
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      endGame();
+    }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const pct = (timeLeft / totalTime) * 100;
+  const isLow = timeLeft <= 10;
+  const fill = document.getElementById("timer-fill");
+  const text = document.getElementById("timer-text");
+  const icon = document.getElementById("timer-icon");
+  fill.style.width = pct + "%";
+  fill.className = "timer-fill" + (isLow ? " low" : "");
+  text.textContent = timeLeft + "s";
+  text.className   = "timer-text" + (isLow ? " low" : "");
+  icon.className   = "timer-icon" + (isLow ? " wiggle" : "");
+}
+
+function updateHeader() {
+  const total = questions.length;
+  const pct   = Math.round(((currentIdx) / total) * 100);
+  document.getElementById("score-text").textContent = score;
+  document.getElementById("prog-label").textContent = `Question ${Math.min(currentIdx+1, total)} of ${total}`;
+  document.getElementById("prog-pct").textContent   = pct + "%";
+  document.getElementById("prog-fill").style.width  = pct + "%";
+}
+
+// ─────────────────────────────────────────────
+//  RENDER QUESTION
+// ─────────────────────────────────────────────
+function renderQuestion() {
+  answered = false;
+  document.getElementById("overlay").classList.remove("show");
+  updateHeader();
+
+  if (currentIdx >= questions.length) { endGame(); return; }
+  const q = questions[currentIdx];
+  const cont = document.getElementById("q-content");
+
+  if (q.type === "scramble") {
+    const tiles = q.scrambled.split("").map((l,i) =>
+      `<div class="tile" style="animation:floatAnim .4s ease ${i*.08}s both">${l}</div>`
+    ).join("");
+    cont.innerHTML = `
+      <div class="q-type-label scramble">🔀 Word Scramble</div>
+      <p class="nunito" style="text-align:center;color:var(--muted-fg);margin-bottom:4px;">${q.hint}</p>
+      <div class="tiles">${tiles}</div>
+      <form class="input-row" onsubmit="submitScramble(event)">
+        <input id="scramble-input" type="text" placeholder="Type the word..." autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" autofocus/>
+        <button type="submit" class="btn-go" id="scramble-btn" disabled>Go!</button>
+      </form>
+    `;
+    const inp = document.getElementById("scramble-input");
+    const btn = document.getElementById("scramble-btn");
+    inp.addEventListener("input", () => btn.disabled = !inp.value.trim());
+    inp.focus();
+  } else {
+    const parts = q.sentence.split("___");
+    let sentenceHTML = "";
+    parts.forEach((part, i) => {
+      sentenceHTML += `<span>${part}</span>`;
+      if (i < parts.length - 1) {
+        sentenceHTML += `<span class="blank"><span class="blank-inner">____</span></span>`;
+      }
+    });
+    const colors = ["opt-c0","opt-c1","opt-c2","opt-c3"];
+    const btns = q.options.map((opt, i) =>
+      `<button class="opt-btn ${colors[i%4]}" onclick="submitFill('${opt.replace(/'/g,"\\'")}', this)">${opt}</button>`
+    ).join("");
+    cont.innerHTML = `
+      <div class="q-type-label fillblank">✏️ Fill in the Blank</div>
+      <div class="sentence">${sentenceHTML}</div>
+      <div class="options-grid">${btns}</div>
+    `;
+  }
+}
+
+function submitScramble(e) {
+  e.preventDefault();
+  if (answered) return;
+  const val = document.getElementById("scramble-input").value.trim().toUpperCase();
+  if (!val) return;
+  document.getElementById("scramble-input").disabled = true;
+  document.getElementById("scramble-btn").disabled   = true;
+  handleAnswer(val);
+}
+
+function submitFill(opt) {
+  if (answered) return;
+  document.querySelectorAll(".opt-btn").forEach(b => b.disabled = true);
+  handleAnswer(opt);
+}
+
+function handleAnswer(userAnswer) {
+  if (answered) return;
+  answered = true;
+  const q = questions[currentIdx];
+  const correct = q.answer;
+  const isCorrect = userAnswer.toLowerCase() === correct.toLowerCase();
+  if (isCorrect) score++;
+
+  // show overlay
+  const ov = document.getElementById("overlay");
+  document.getElementById("ov-icon").textContent  = isCorrect ? "✅" : "❌";
+  document.getElementById("ov-title").textContent = isCorrect ? "Correct! 🎉" : "Oops! 😅";
+  document.getElementById("ov-title").className   = "overlay-title " + (isCorrect ? "correct" : "wrong");
+  document.getElementById("ov-answer").textContent = isCorrect ? "" : `The answer was: ${correct}`;
+  document.getElementById("ov-tip").textContent    = q.tip;
+  ov.classList.add("show");
+  updateHeader();
+}
+
+function nextQuestion() {
+  currentIdx++;
+  if (currentIdx >= questions.length) { endGame(); return; }
+  renderQuestion();
+}
+
+function endGame() {
+  clearInterval(timerInterval);
+  showResults();
+}
+
+// ─────────────────────────────────────────────
+//  RESULTS
+// ─────────────────────────────────────────────
+function showResults() {
+  const total = questions.length;
+  const pct   = Math.round((score / total) * 100);
+
+  let emoji="💪", label="Keep Practicing!", color="var(--destructive)";
+  if (pct >= 90) { emoji="🏆"; label="Amazing!";         color="var(--accent)";     }
+  else if (pct >= 70) { emoji="🌟"; label="Great Job!";  color="var(--primary)";    }
+  else if (pct >= 50) { emoji="👍"; label="Good Try!";   color="var(--secondary)";  }
+
+  document.getElementById("res-emoji").textContent = emoji;
+  document.getElementById("res-grade").textContent = label;
+  document.getElementById("res-grade").style.color = color;
+  document.getElementById("res-score").textContent = `${score}/${total}`;
+  document.getElementById("res-pct").textContent   = pct + "%";
+
+  // Stars
+  const starCount = Math.ceil((pct/100)*5);
+  let starsHTML = "";
+  for (let i=0;i<5;i++) starsHTML += `<span class="star">${i<starCount?"⭐":"☆"}</span>`;
+  document.getElementById("res-stars").innerHTML = starsHTML;
+
+  showScreen("results");
+
+  // Animate circle
+  const circumference = 2 * Math.PI * 52; // ≈ 326.73
+  const offset = circumference * (1 - pct/100);
+  setTimeout(() => {
+    document.getElementById("res-circle").style.strokeDashoffset = offset;
+  }, 100);
+}
+
+function playAgain() {
+  showScreen("home");
+}
+function goHome() {
+  showScreen("home");
+}
+</script>
+</body>
+</html>
